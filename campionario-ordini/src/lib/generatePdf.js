@@ -58,17 +58,17 @@ export function generateOrdinePDF(o) {
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5)
   doc.text('Corso Novara, 171 — 27029 Vigevano PV', M, 16.5)
   doc.text('P.IVA 03177461203  ·  Tel. 0381-344311', M, 20)
-  doc.setFontSize(8)
-  doc.text('del ' + fmtDate(o.createdAt), W - M, 13, { align: 'right' })
-  doc.text('Pagina 1/1', W - M, 18, { align: 'right' })
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(12)
+  doc.text('ORDINE FORNITORE', W - M, 9, { align: 'right' })
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8)
+  doc.text(fmtDate(o.createdAt), W - M, 15, { align: 'right' })
+  doc.text('Pagina 1/1', W - M, 19.5, { align: 'right' })
 
-  let y = 33
+  let y = 30
   doc.setTextColor(...DARK)
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(13)
-  doc.text('ORDINE FORNITORE', M, y)
 
   // META: 6 celle in riga — linea | stagione | fornitore | consegna | referente | ordine
-  y += 8
+  y += 4
   const boxH = 20, gap = 3
   const base = totW - 5 * gap
   const pesi = [0.160, 0.180, 0.205, 0.140, 0.148, 0.167]
@@ -226,24 +226,23 @@ export function generateOrdinePDF(o) {
   // NOTE
   y += 17
 
-  const noteLines = []
-  if (o.note) {
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5)
-    o.note.split('\n').forEach(l => {
-      doc.splitTextToSize(l, totW - 10).forEach(x => noteLines.push({ t: x, style: 'user' }))
-    })
-    noteLines.push({ t: '', style: 'normal' })
-  }
-  noteLines.push(
-    { t: 'Spedizione tramite corriere TNT o FedEx con account Mosaicon Shoes, per info contattare il sig. Luca Orlandi', style: 'normal' },
-    { t: 'Mosaicon Shoes SRL opera in Esenzione Iva in quanto esportatore abituale DPR633/1972 Art.8 Comma 1 lett. a — si invitano i fornitori a richiedere la dichiarazione di intento', style: 'esenz' },
-    { t: "INDICARE SEMPRE IL NOSTRO NUMERO D'ORDINE E I NOSTRI CODICI ARTICOLO", style: 'bold' },
-    { t: "Informativa di sintesi: ai sensi dell'art.13 D.Lgs.196/2003, informiamo che i Vs. dati sono inseriti in banche dati sia elettroniche che cartacee, e sono trattati dagli", style: 'small' },
-    { t: 'incaricati solo per finalità amministrative e contabili. I dati potranno essere comunicati a terzi per obblighi di legge, ma non saranno diffusi.', style: 'small' },
+  // tutte le note: stesso carattere (Helvetica normale), stessa grandezza e stesso colore
+  const NOTE_SIZE = 7, NOTE_LH = 4
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(NOTE_SIZE)
+  const paragrafi = []
+  if (o.note) paragrafi.push(...o.note.split('\n'), '')
+  paragrafi.push(
+    'Spedizione tramite corriere TNT o FedEx con account Mosaicon Shoes, per info contattare il sig. Luca Orlandi',
+    'Mosaicon Shoes SRL opera in Esenzione Iva in quanto esportatore abituale DPR633/1972 Art.8 Comma 1 lett. a — si invitano i fornitori a richiedere la dichiarazione di intento',
+    "INDICARE SEMPRE IL NOSTRO NUMERO D'ORDINE E I NOSTRI CODICI ARTICOLO",
+    "Informativa di sintesi: ai sensi dell'art.13 D.Lgs.196/2003, informiamo che i Vs. dati sono inseriti in banche dati sia elettroniche che cartacee, e sono trattati dagli incaricati solo per finalità amministrative e contabili. I dati potranno essere comunicati a terzi per obblighi di legge, ma non saranno diffusi.",
   )
-
-  const SPAZIO = { user: 5.2, normal: 4.0, esenz: 4.2, bold: 4.6, small: 3.2 }
-  const noteBoxH = noteLines.reduce((s, n) => s + (SPAZIO[n.style] || 4), 0) + 7
+  const noteLines = []
+  paragrafi.forEach(p => {
+    if (!p) { noteLines.push(''); return }
+    doc.splitTextToSize(p, totW - 8).forEach(l => noteLines.push(l))
+  })
+  const noteBoxH = noteLines.length * NOTE_LH + 7
 
   // il blocco note deve stare tutto nella pagina, sopra il footer
   if (y + 8 + noteBoxH > H - 14) { doc.addPage(); y = 20 }
@@ -256,15 +255,11 @@ export function generateOrdinePDF(o) {
 
   doc.setFillColor(...LIGHT); doc.setDrawColor(...BORDER); doc.setLineWidth(0.3)
   doc.roundedRect(M, y, totW, noteBoxH, 1.5, 1.5, 'FD')
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(NOTE_SIZE); doc.setTextColor(...DARK)
   let ty = y + 5.5
-  noteLines.forEach(({ t, style }) => {
-    if (style === 'bold') { doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...DARK) }
-    else if (style === 'small') { doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(...MUTED) }
-    else if (style === 'esenz') { doc.setFont('helvetica', 'normal'); doc.setFontSize(6); doc.setTextColor(...DARK) }
-    else if (style === 'user') { doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...ACCENT) }
-    else { doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...DARK) }
+  noteLines.forEach(t => {
     if (t) doc.text(t, M + 4, ty)
-    ty += SPAZIO[style] || 4
+    ty += NOTE_LH
   })
 
   doc.setFillColor(...ACCENT)
