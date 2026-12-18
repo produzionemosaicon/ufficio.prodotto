@@ -13,8 +13,8 @@ const TIPI_ARTICOLO = [
   { key: 'Tacco',      icon: Footprints, sub: 'Tacco + Sottotacco' },
   { key: 'Sottopiede', icon: Layers,     sub: 'Di montaggio' },
   { key: 'Forme',      icon: Box,        sub: 'Numerata (paia)' },
-  { key: 'Pellame',    icon: Layers,     sub: 'MQ, ML o PE' },
-  { key: 'Accessorio', icon: Puzzle,     sub: 'N° pezzi' },
+  { key: 'Pellame',    icon: Layers,     sub: 'MQ, ML o PELLI' },
+  { key: 'Accessorio', icon: Puzzle,     sub: 'PZ o MTL' },
 ]
 
 const SPEDIZIONI = ['CAMION - BY TRUCK', 'CORRIERE TNT', 'CORRIERE FEDEX', 'CORRIERE GLS', 'FRANCO FABBRICA', 'RITIRO NOSTRO MEZZO']
@@ -60,6 +60,11 @@ function RigaEditor({ riga, index, total, onChange, onRemove }) {
   const totalePaia = useMemo(() =>
     Object.values(riga.numerata || {}).reduce((s, v) => s + (Number(v) || 0), 0),
     [riga.numerata])
+
+  const isAccessorio = riga.tipoArticolo === 'Accessorio'
+  const unitaOpzioni = isAccessorio ? ['PZ', 'MTL'] : ['MQ', 'ML', 'PELLI']
+  // per gli accessori l'unità è PZ salvo scelta MTL (metri lineari)
+  const unitaEff = isAccessorio ? (riga.unitaMisura === 'MTL' ? 'MTL' : 'PZ') : (riga.unitaMisura === 'PE' ? 'PELLI' : riga.unitaMisura)
 
   return (
     <div className="riga-editor">
@@ -127,19 +132,19 @@ function RigaEditor({ riga, index, total, onChange, onRemove }) {
             </div>
           </div>
         </>
-      ) : riga.tipoArticolo === 'Pellame' ? (
+      ) : (riga.tipoArticolo === 'Pellame' || riga.tipoArticolo === 'Accessorio') ? (
         <div className="form-row col2">
           <div className="form-group">
             <label>Quantità *</label>
-            <input type="number" min="0" step="0.5" value={riga.quantita}
+            <input type="number" min="0" step={unitaEff === 'PZ' ? 1 : 0.5} value={riga.quantita}
               onChange={e => set('quantita', e.target.value)} />
           </div>
           <div className="form-group">
-            <label>Unità di misura</label>
+            <label>Unità di misura{riga.tipoArticolo === 'Accessorio' && unitaEff === 'MTL' ? ' (MTL = metri lineari)' : ''}</label>
             <div className="radio-pills">
-              {['MQ', 'ML', 'PE'].map(u => (
+              {unitaOpzioni.map(u => (
                 <button key={u} type="button"
-                  className={`radio-pill ${riga.unitaMisura === u ? 'active' : ''}`}
+                  className={`radio-pill ${unitaEff === u ? 'active' : ''}`}
                   onClick={() => set('unitaMisura', u)}>
                   {u}
                 </button>
@@ -149,7 +154,7 @@ function RigaEditor({ riga, index, total, onChange, onRemove }) {
         </div>
       ) : (
         <div className="form-group" style={{ maxWidth: 200 }}>
-          <label>Numero pezzi *</label>
+          <label>Quantità *</label>
           <input type="number" min="0" value={riga.quantita}
             onChange={e => set('quantita', e.target.value)} />
         </div>
@@ -230,7 +235,8 @@ export default function OrdineForm({ ordine, onClose, destinazioni = [] }) {
           nr.unitaMisura = 'PA'
         } else {
           nr.numerata = {}
-          if (r.tipoArticolo === 'Accessorio') nr.unitaMisura = 'PZ'
+          if (r.tipoArticolo === 'Pellame' && r.unitaMisura === 'PE') nr.unitaMisura = 'PELLI'  // vecchio PE
+          if (r.tipoArticolo === 'Accessorio') nr.unitaMisura = r.unitaMisura === 'MTL' ? 'MTL' : 'PZ'
         }
         return nr
       })
